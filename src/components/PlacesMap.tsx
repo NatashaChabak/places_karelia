@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     MapContainer,
     TileLayer,
@@ -13,7 +14,6 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import type { Place } from '../types';
 
-// Fix Leaflet marker assets under Vite (avoid broken "Mark" images)
 const defaultIcon = new L.Icon({
     iconUrl: markerIcon,
     iconRetinaUrl: markerIcon2x,
@@ -42,13 +42,20 @@ type Bounds = {
     east: number;
 };
 
+type ContextMenuState = {
+    lat: number;
+    lng: number;
+    x: number;
+    y: number;
+};
+
 type Props = {
     places: Place[];
     selectedID: number | null;
-    pickMode: boolean;
+    canAdd: boolean;
     onSelect: (id: number) => void;
     onBoundsChange: (bounds: Bounds) => void;
-    onMapClick: (lat: number, lng: number) => void;
+    onAddPlaceHere: (lat: number, lng: number) => void;
 };
 
 function BoundsWatcher({
@@ -80,26 +87,38 @@ function BoundsWatcher({
     return null;
 }
 
-function MapClickHandler({
-    enabled,
-    onMapClick,
+/** Only listens for map events — menu UI is rendered outside MapContainer. */
+function MapContextMenuBridge({
+    onOpen,
+    onClose,
 }: {
-    enabled: boolean;
-    onMapClick: (lat: number, lng: number) => void;
+    onOpen: (menu: ContextMenuState) => void;
+    onClose: () => void;
 }) {
     useMapEvents({
-        click(e) {
-            if (enabled) onMapClick(e.latlng.lat, e.latlng.lng);
+        contextmenu(e) {
+            L.DomEvent.preventDefault(e.originalEvent);
+            onOpen({
+                lat: e.latlng.lat,
+                lng: e.latlng.lng,
+                x: e.originalEvent.clientX,
+                y: e.originalEvent.clientY,
+            });
+        },
+        click() {
+            onClose();
+        },
+        dragstart() {
+            onClose();
+        },
+        zoomstart() {
+            onClose();
         },
     });
     return null;
 }
 
-function FocusSelected({
-    place,
-}: {
-    place: Place | null;
-}) {
+function FocusSelected({ place }: { place: Place | null }) {
     const map = useMap();
 
     useEffect(() => {
@@ -154,37 +173,84 @@ function SelectableMarker({
 const PlacesMap = ({
     places,
     selectedID,
-    pickMode,
+    canAdd,
     onSelect,
     onBoundsChange,
-    onMapClick,
+    onAddPlaceHere,
 }: Props) => {
+    const [menu, setMenu] = useState<ContextMenuState | null>(null);
     const selectedPlace =
-        places.find((p) => p.ID === selectedID) ?? null;
+        places.find((p) => Number(p.ID) === Number(selectedID)) ?? null;
+
+    const chooseAddHere = (lat: number, lng: number) => {
+        onAddPlaceHere(lat, lng);
+        setMenu(null);
+    };
 
     return (
-        <MapContainer
-            className="places-map"
-            center={[62.59, 29.77]}
-            zoom={13}
-            scrollWheelZoom
-        >
-            <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <BoundsWatcher onBoundsChange={onBoundsChange} />
-            <MapClickHandler enabled={pickMode} onMapClick={onMapClick} />
-            <FocusSelected place={selectedPlace} />
-            {places.map((p) => (
-                <SelectableMarker
-                    key={p.ID}
-                    place={p}
-                    selected={p.ID === selectedID}
-                    onSelect={onSelect}
+        <>
+            <MapContainer
+                className="places-map"
+                center={[62.59, 29.77]}
+                zoom={13}
+                scrollWheelZoom
+            >
+                <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
-            ))}
-        </MapContainer>
+                <BoundsWatcher onBoundsChange={onBoundsChange} />
+                <MapContextMenuBridge
+                    onOpen={setMenu}
+                    onClose={() => setMenu(null)}
+                />
+                <FocusSelected place={selectedPlace} />
+                {places.map((p) => (
+                    <SelectableMarker
+                        key={p.ID}
+                        place={p}
+                        selected={Number(p.ID) === Number(selectedID)}
+                        onSelect={onSelect}
+                    />
+                ))}
+            </MapContainer>
+
+            {menu &&
+                createPortal(
+                    <div
+                        className="map-context-menu"
+                        style={{ left: menu.x, top: menu.y }}
+                        role="menu"
+                        onMouseDown={(e) => {
+                            // Keep Leaflet from treating this as a map click
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }}
+                    >
+                        {canAdd ? (
+                            <button
+                                type="button"
+                                className="map-context-menu__item"
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    chooseAddHere(menu.lat, menu.lng);
+                                }}
+                            >
+                                Add place here
+                            </button>
+                        ) : (
+                            <div className="map-context-menu__item map-context-menu__item--muted">
+                                Log in to add a place
+                            </div>
+                        )}
+                        <div className="map-context-menu__coords">
+                            {menu.lat.toFixed(5)}, {menu.lng.toFixed(5)}
+                        </div>
+                    </div>,
+                    document.body,
+                )}
+        </>
     );
 };
 

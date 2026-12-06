@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import Button from 'react-bootstrap/Button';
 import ButtonGroup from 'react-bootstrap/ButtonGroup';
 import ListGroup from 'react-bootstrap/ListGroup';
@@ -20,6 +21,14 @@ const PlacesList = ({
     onEdit,
     onDelete,
 }: Props) => {
+    const itemRefs = useRef<Map<number, HTMLElement>>(new Map());
+
+    useEffect(() => {
+        if (selectedID == null) return;
+        const el = itemRefs.current.get(selectedID);
+        el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, [selectedID, places]);
+
     if (places.length === 0) {
         return (
             <p className="text-muted mb-0 small">
@@ -31,16 +40,20 @@ const PlacesList = ({
     return (
         <ListGroup className="places-list">
             {places.map((p) => {
-                // Compare as numbers — DB/API may return UserID as a string
                 const isOwner =
                     user != null && Number(user.ID) === Number(p.UserID);
+                const selected = Number(p.ID) === Number(selectedID);
                 return (
                     <ListGroup.Item
                         key={p.ID}
                         action
-                        active={p.ID === selectedID}
+                        active={selected}
                         onClick={() => onSelect(p.ID)}
                         className="d-flex flex-column gap-1"
+                        ref={(node) => {
+                            if (node) itemRefs.current.set(p.ID, node);
+                            else itemRefs.current.delete(p.ID);
+                        }}
                     >
                         <div className="d-flex justify-content-between align-items-start gap-2">
                             <span className="fw-semibold">{p.Name}</span>
@@ -50,21 +63,14 @@ const PlacesList = ({
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <Button
-                                        variant={
-                                            p.ID === selectedID
-                                                ? 'light'
-                                                : 'outline-primary'
-                                        }
+                                        variant={selected ? 'light' : 'outline-primary'}
                                         onClick={() => onEdit(p)}
+                                        title="Edit this place in the form above"
                                     >
                                         Edit
                                     </Button>
                                     <Button
-                                        variant={
-                                            p.ID === selectedID
-                                                ? 'light'
-                                                : 'outline-danger'
-                                        }
+                                        variant={selected ? 'light' : 'outline-danger'}
                                         onClick={() => onDelete(p)}
                                     >
                                         Delete
@@ -72,7 +78,7 @@ const PlacesList = ({
                                 </ButtonGroup>
                             )}
                         </div>
-                        <small className={p.ID === selectedID ? '' : 'text-muted'}>
+                        <small className={selected ? '' : 'text-muted'}>
                             {p.Latitude.toFixed(4)}, {p.Longitude.toFixed(4)}
                         </small>
                     </ListGroup.Item>

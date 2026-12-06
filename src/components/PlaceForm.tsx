@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
@@ -30,6 +30,7 @@ const PlaceForm = ({
     onSubmit,
     onCancel,
 }: Props) => {
+    const nameRef = useRef<HTMLInputElement>(null);
     const [name, setName] = useState(initial?.Name ?? '');
     const [latitude, setLatitude] = useState(
         String(initial?.Latitude ?? draftCoords?.latitude ?? 62.59),
@@ -37,6 +38,11 @@ const PlaceForm = ({
     const [longitude, setLongitude] = useState(
         String(initial?.Longitude ?? draftCoords?.longitude ?? 29.77),
     );
+
+    useEffect(() => {
+        nameRef.current?.focus();
+        nameRef.current?.select();
+    }, []);
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
@@ -47,27 +53,42 @@ const PlaceForm = ({
     };
 
     return (
-        <Form onSubmit={handleSubmit}>
+        <Form id="place-form" onSubmit={handleSubmit}>
             <Stack gap={2}>
                 <h2 className="h6 mb-0">
                     {mode === 'add' ? 'Add place' : 'Edit place'}
                 </h2>
+
+                {mode === 'edit' && initial && (
+                    <Alert variant="info" className="py-2 mb-0">
+                        Editing <strong>{initial.Name}</strong> in this form.
+                        Change the fields below, then click <strong>Save</strong>.
+                    </Alert>
+                )}
+
                 {mode === 'add' && (
                     <p className="small text-muted mb-0">
-                        Tip: click the map to fill coordinates.
+                        Tip: right-click the map → <strong>Add place here</strong>
+                        to fill coordinates.
                     </p>
                 )}
+
                 {error && (
                     <Alert variant="danger" className="py-2 mb-0">
                         {error}
                     </Alert>
                 )}
+
                 <Form.Group controlId="placeName">
                     <Form.Label className="mb-1">Name</Form.Label>
                     <Form.Control
+                        ref={nameRef}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         required
+                        placeholder={
+                            mode === 'edit' ? 'Place name' : 'New place name'
+                        }
                     />
                 </Form.Group>
                 <Form.Group controlId="placeLat">
@@ -96,7 +117,7 @@ const PlaceForm = ({
                             ? 'Saving…'
                             : mode === 'add'
                                 ? 'Create'
-                                : 'Save'}
+                                : 'Save changes'}
                     </Button>
                     {mode === 'edit' && (
                         <Button

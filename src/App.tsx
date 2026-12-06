@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Container from 'react-bootstrap/Container';
 import Navbar from 'react-bootstrap/Navbar';
@@ -24,6 +24,7 @@ type MapBounds = {
 };
 
 const App = () => {
+    const formCardRef = useRef<HTMLDivElement>(null);
     const [places, setPlaces] = useState<Place[]>([]);
     const [selectedID, setSelectedID] = useState<number | null>(null);
     const [user, setUser] = useState<AuthUser | null>(() => loadAuth());
@@ -37,6 +38,15 @@ const App = () => {
         latitude: number;
         longitude: number;
     } | null>(null);
+
+    const focusPlaceForm = useCallback(() => {
+        window.requestAnimationFrame(() => {
+            formCardRef.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+            });
+        });
+    }, []);
 
     const refreshPlaces = useCallback(async () => {
         try {
@@ -106,12 +116,24 @@ const App = () => {
         setBounds(next);
     }, []);
 
-    const handleMapClick = (lat: number, lng: number) => {
-        if (!user || editing) return;
+    const handleAddPlaceHere = (lat: number, lng: number) => {
+        if (!user) return;
+        setEditing(null);
+        setFormError(null);
         setDraftCoords({
             latitude: Number(lat.toFixed(6)),
             longitude: Number(lng.toFixed(6)),
         });
+        setFormNonce((n) => n + 1);
+        focusPlaceForm();
+    };
+
+    const handleEdit = (place: Place) => {
+        setEditing(place);
+        setDraftCoords(null);
+        setFormError(null);
+        setSelectedID(place.ID);
+        focusPlaceForm();
     };
 
     const handleCreate = async (draft: PlaceDraft) => {
@@ -204,7 +226,10 @@ const App = () => {
                     </div>
 
                     {user && (
-                        <div className="section-card">
+                        <div
+                            ref={formCardRef}
+                            className={`section-card place-form-card${editing ? ' place-form-card--editing' : ''}`}
+                        >
                             <PlaceForm
                                 key={
                                     editing
@@ -242,11 +267,7 @@ const App = () => {
                             selectedID={selectedID}
                             user={user}
                             onSelect={handleSelect}
-                            onEdit={(place) => {
-                                setEditing(place);
-                                setFormError(null);
-                                setSelectedID(place.ID);
-                            }}
+                            onEdit={handleEdit}
                             onDelete={(place) => {
                                 void handleDelete(place);
                             }}
@@ -258,10 +279,10 @@ const App = () => {
                     <PlacesMap
                         places={visiblePlaces}
                         selectedID={selectedID}
-                        pickMode={Boolean(user) && !editing}
+                        canAdd={Boolean(user)}
                         onSelect={handleSelect}
                         onBoundsChange={handleBoundsChange}
-                        onMapClick={handleMapClick}
+                        onAddPlaceHere={handleAddPlaceHere}
                     />
                 </main>
             </div>
