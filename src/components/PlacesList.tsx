@@ -31,7 +31,9 @@ const PlacesList = ({
     return (
         <ListGroup className="places-list">
             {places.map((p) => {
-                const isOwner = user?.ID === p.UserID;
+                // Compare as numbers — DB/API may return UserID as a string
+                const isOwner =
+                    user != null && Number(user.ID) === Number(p.UserID);
                 return (
                     <ListGroup.Item
                         key={p.ID}

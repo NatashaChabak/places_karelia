@@ -122,9 +122,9 @@ const App = () => {
             await createPlace(
                 {
                     name: draft.name,
-                    userId: user.ID,
-                    latitude: draft.latitude,
-                    longitude: draft.longitude,
+                    userId: Number(user.ID),
+                    latitude: Number(draft.latitude),
+                    longitude: Number(draft.longitude),
                 },
                 user.Token,
             );
@@ -144,12 +144,12 @@ const App = () => {
         setFormError(null);
         try {
             await updatePlace(
-                editing.ID,
+                Number(editing.ID),
                 {
                     name: draft.name,
-                    userId: user.ID,
-                    latitude: draft.latitude,
-                    longitude: draft.longitude,
+                    userId: Number(user.ID),
+                    latitude: Number(draft.latitude),
+                    longitude: Number(draft.longitude),
                 },
                 user.Token,
             );

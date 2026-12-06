@@ -11,10 +11,51 @@ async function readError(res: Response): Promise<string> {
     }
 }
 
+function toNumber(value: unknown, label: string): number {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) {
+        throw new Error(`Invalid ${label}`);
+    }
+    return n;
+}
+
+function normalizePlace(raw: Place): Place {
+    return {
+        ID: toNumber(raw.ID, 'place id'),
+        Name: String(raw.Name ?? ''),
+        Latitude: toNumber(raw.Latitude, 'latitude'),
+        Longitude: toNumber(raw.Longitude, 'longitude'),
+        UserID: toNumber(raw.UserID, 'user id'),
+    };
+}
+
+function normalizeAuthUser(raw: AuthUser): AuthUser {
+    const token = raw.Token;
+    if (typeof token !== 'string' || !token) {
+        throw new Error('Login response missing token');
+    }
+    return {
+        ID: toNumber(raw.ID, 'user id'),
+        Name: String(raw.Name ?? ''),
+        Token: token,
+    };
+}
+
+/** API requires real JSON numbers (not numeric strings). */
+function normalizePlaceInput(place: PlaceInput): PlaceInput {
+    return {
+        name: String(place.name ?? '').trim(),
+        userId: toNumber(place.userId, 'userId'),
+        latitude: toNumber(place.latitude, 'latitude'),
+        longitude: toNumber(place.longitude, 'longitude'),
+    };
+}
+
 export async function fetchPlaces(): Promise<Place[]> {
     const res = await fetch(`${baseUrl()}/api/places`);
     if (!res.ok) throw new Error(await readError(res));
-    return res.json() as Promise<Place[]>;
+    const data = (await res.json()) as Place[];
+    return data.map(normalizePlace);
 }
 
 export async function registerUser(
@@ -27,7 +68,11 @@ export async function registerUser(
         body: JSON.stringify({ name, password }),
     });
     if (!res.ok) throw new Error(await readError(res));
-    return res.json() as Promise<{ ID: number; Name: string }>;
+    const user = (await res.json()) as { ID: number; Name: string };
+    return {
+        ID: toNumber(user.ID, 'user id'),
+        Name: String(user.Name ?? ''),
+    };
 }
 
 export async function loginUser(
@@ -40,9 +85,7 @@ export async function loginUser(
         body: JSON.stringify({ name, password }),
     });
     if (!res.ok) throw new Error(await readError(res));
-    const user = (await res.json()) as AuthUser;
-    if (!user.Token) throw new Error('Login response missing token');
-    return user;
+    return normalizeAuthUser((await res.json()) as AuthUser);
 }
 
 function authHeaders(token: string): HeadersInit {
@@ -56,10 +99,11 @@ export async function createPlace(
     place: PlaceInput,
     token: string,
 ): Promise<void> {
+    const body = normalizePlaceInput(place);
     const res = await fetch(`${baseUrl()}/api/places`, {
         method: 'POST',
         headers: authHeaders(token),
-        body: JSON.stringify(place),
+        body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await readError(res));
 }
@@ -69,16 +113,17 @@ export async function updatePlace(
     place: PlaceInput,
     token: string,
 ): Promise<void> {
-    const res = await fetch(`${baseUrl()}/api/places/${id}`, {
+    const body = normalizePlaceInput(place);
+    const res = await fetch(`${baseUrl()}/api/places/${toNumber(id, 'place id')}`, {
         method: 'PUT',
         headers: authHeaders(token),
-        body: JSON.stringify(place),
+        body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await readError(res));
 }
 
 export async function deletePlace(id: number, token: string): Promise<void> {
-    const res = await fetch(`${baseUrl()}/api/places/${id}`, {
+    const res = await fetch(`${baseUrl()}/api/places/${toNumber(id, 'place id')}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
     });

@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Local study notes (keep off GitHub)
+MODULES.md
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
