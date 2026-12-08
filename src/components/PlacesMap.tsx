@@ -8,6 +8,7 @@ import {
     useMap,
     useMapEvents,
 } from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from 'leaflet';
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
@@ -205,14 +206,21 @@ const PlacesMap = ({
                     onClose={() => setMenu(null)}
                 />
                 <FocusSelected place={selectedPlace} />
-                {places.map((p) => (
-                    <SelectableMarker
-                        key={p.ID}
-                        place={p}
-                        selected={Number(p.ID) === Number(selectedID)}
-                        onSelect={onSelect}
-                    />
-                ))}
+                <MarkerClusterGroup
+                    chunkedLoading
+                    showCoverageOnHover={false}
+                    maxClusterRadius={50}
+                    spiderfyOnMaxZoom
+                >
+                    {places.map((p) => (
+                        <SelectableMarker
+                            key={p.ID}
+                            place={p}
+                            selected={Number(p.ID) === Number(selectedID)}
+                            onSelect={onSelect}
+                        />
+                    ))}
+                </MarkerClusterGroup>
             </MapContainer>
 
             {menu &&
